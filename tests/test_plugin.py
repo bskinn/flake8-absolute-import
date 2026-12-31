@@ -22,6 +22,7 @@ flake8 plugin to require absolute imports
 """
 
 import ast
+from argparse import Namespace
 from textwrap import dedent
 
 import pytest
@@ -93,13 +94,29 @@ def test_correct_relative_import_linenos():
     assert {t[0] for t in Plugin(tree).run()} == {1, 3}
 
 
-@pytest.mark.xfail
-def test_multilevel_relative_import():
-    """Confirm error is found with a multi-dot relative import."""
-    code = "from ..foo import bar"
+@pytest.mark.parametrize(
+    "level, expected_lines", [(0, [2, 3, 4]), (1, [3, 4]), (2, [4]), (3, [])]
+)
+def test_max_level(level, expected_lines):
+    """Only relative imports deeper than the configured limit raise ABS101."""
+    tree = ast.parse(
+        "from foo import a\n"
+        "from .foo import b\n"
+        "from ..foo import c\n"
+        "from ...foo import d\n"
+    )
 
-    tree = ast.parse(code)
-    assert len(list(Plugin(tree).run())) == 0
+    class ConfiguredPlugin(Plugin):
+        """Isolate the configured level from other tests."""
+
+    ConfiguredPlugin.parse_options(Namespace(abs_max_level=level))
+    assert [line for line, *_ in ConfiguredPlugin(tree).run()] == expected_lines
+
+
+def test_multilevel_relative_import():
+    """The default still rejects a multi-dot relative import."""
+    tree = ast.parse("from ..foo import bar")
+    assert len(list(Plugin(tree).run())) == 1
 
 
 @pytest.mark.parametrize("impfrom", ["mod", ".mod"], ids=format_id)
