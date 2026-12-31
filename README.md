@@ -23,7 +23,7 @@
 
 `flake8-absolute-import` uses a direct check of the AST for each
 `from x import y` statement to flag relative imports.
-Specifically, it checks for a nonzero _level_ attribute on each
+By default, it checks for a nonzero _level_ attribute on each
 [`ImportFrom`] node.
 
 Relative imports raise the `ABS101` error code:
@@ -32,6 +32,18 @@ Relative imports raise the `ABS101` error code:
     from foo import bar   # OK
     from .foo import bar  # ABS101
 ```
+
+To allow a limited number of leading dots, pass `--abs-max-level 2`
+to Flake8 or set the option in your configuration file.
+
+```ini
+[flake8]
+abs-max-level = 2
+```
+
+This permits `from .foo import bar` and `from ..foo import bar`.
+The import `from ...foo import bar` still raises `ABS101`. The default
+limit is zero.
 
 ----
 
